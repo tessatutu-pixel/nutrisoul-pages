@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NutriSoul · 体质食养 (App重构版)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --moss: #2d5a3d;
+    --moss-light: #3d7a52;
+    --moss-pale: #e8f2eb;
+    --gold: #b8860b;
+    --gold-light: #f5e6b8;
+    --cream: #faf8f3;
+    --paper: #f3efe6;
+    --mist: #e8e4dc;
+    --gray: #6b6560;
+    --gray-light: #9e9890;
+    --red-warn: #c0392b;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(45,90,61,0.10);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,0.07);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+
+  /* ── 外部桌面背景 ── */
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: #E5E0D8;
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  /* ── 手机外壳容器 ── */
+  .app {
+    width: 100%;
+    max-width: 414px;
+    height: 100vh;
+    max-height: 896px;
+    background: var(--cream);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+    overflow: hidden;
+  }
+  @media (min-width: 415px) {
+    .app { height: 90vh; border-radius: 20px; }
+  }
+
+  /* ── 顶部导航 ── */
+  .topbar {
+    background: var(--cream);
+    padding: 16px 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--mist);
+    z-index: 10;
+  }
+  .topbar-logo {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--moss);
+    letter-spacing: 0.05em;
+  }
+  .topbar-logo span { color: var(--gold); }
+  .topbar-sub {
+    font-size: 11px;
+    color: var(--gray-light);
+    letter-spacing: 0.1em;
+  }
+  .topbar-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--moss-pale);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  /* ── 中间独立滚动区 ── */
+  .main-content {
+    flex: 1;
+    overflow-y: auto;
+    position: relative;
+    scrollbar-width: none; /* 隐藏 Firefox 滚动条 */
+  }
+  .main-content::-webkit-scrollbar { display: none; /* 隐藏 Chrome 滚动条 */ }
+
+  /* ── 页面内容区 ── */
+  .page { display: none; padding: 20px 20px 40px; animation: fadeIn 0.25s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+  /* ── 通用卡片 ── */
+  .card {
+    background: white;
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 16px;
+    border: 1px solid rgba(232,228,220,0.6);
+  }
+  .card-title {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::before {
+    content: '';
+    width: 3px; height: 16px;
+    background: var(--moss);
+    border-radius: 2px;
+    display: block;
+  }
+
+  /* ── 底部 Tab ── */
+  .tabbar {
+    background: var(--cream);
+    border-top: 1px solid var(--mist);
+    display: flex;
+    z-index: 10;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .tab-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 4px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    gap: 4px;
+  }
+  .tab-icon { font-size: 22px; line-height: 1; }
+  .tab-label {
+    font-size: 10px;
+    color: var(--gray-light);
+    letter-spacing: 0.05em;
+  }
+  .tab-item.active .tab-label { color: var(--moss); font-weight: 500; }
+  .tab-item.active .tab-icon { filter: none; }
+  .tab-dot {
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: var(--moss);
+    margin: 0 auto;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .tab-item.active .tab-dot { opacity: 1; }
+
+  /* ── 按钮 ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    letter-spacing: 0.05em;
+  }
+  .btn-primary { background: var(--moss); color: white; width: 100%; }
+  .btn-primary:active { opacity: 0.8; }
+  .btn-outline { background: transparent; border: 1px solid var(--moss); color: var(--moss); }
+  .btn-ghost { background: var(--moss-pale); color: var(--moss); }
+  .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 6px; }
+  .btn-gold { background: var(--gold); color: white; }
+
+  /* ── 标签 ── */
+  .tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+  .tag-moss { background: var(--moss-pale); color: var(--moss); }
+  .tag-gold { background: var(--gold-light); color: var(--gold); }
+  .tag-warm { background: #fde8d8; color: #c05c28; }
+  .tag-cool { background: #ddeeff; color: #2266aa; }
+  .tag-gray { background: var(--mist); color: var(--gray); }
+
+  /* ── 进度条 ── */
+  .progress-bar { height: 8px; background: var(--mist); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--moss), var(--moss-light)); transition: width 0.6s ease; }
+  .progress-fill.warn { background: linear-gradient(90deg, #e07b39, #e09a39); }
+  .progress-fill.danger { background: linear-gradient(90deg, #c0392b, #e05050); }
+
+  /* ══════════════════════════════════
+     首页模块
+  ══════════════════════════════════ */
+  .home-hero {
+    background: linear-gradient(135deg, var(--moss) 0%, #1d4a2e 100%);
+    border-radius: var(--radius);
+    padding: 24px;
+    color: white;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .home-hero::before {
+    content: '食'; position: absolute; right: -10px; top: -20px;
+    font-family: 'Noto Serif SC', serif; font-size: 120px; font-weight: 700;
+    opacity: 0.06; color: white; line-height: 1;
+  }
+  .home-hero-greeting { font-size: 13px; opacity: 0.8; letter-spacing: 0.1em; margin-bottom: 6px; }
+  .home-hero-name { font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; margin-bottom: 16px; }
+  .home-hero-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hero-badge {
+    background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 20px; padding: 4px 12px; font-size: 12px; backdrop-filter: blur(4px);
+  }
+
+  .home-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat-card {
+    background: white; border-radius: 10px; padding: 14px 12px; text-align: center;
+    box-shadow: var(--shadow-sm); border: 1px solid rgba(232,228,220,0.6);
+  }
+  .stat-value { font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 700; color: var(--moss); line-height: 1.2; }
+  .stat-unit { font-size: 11px; color: var(--gray-light); }
+  .stat-label { font-size: 11px; color: var(--gray); margin-top: 4px; }
+
+  .today-section {
+    background: white; border-radius: var(--radius); padding: 20px; margin-bottom: 16px;
+    box-shadow: var(--shadow-sm); border: 1px solid rgba(232,228,220,0.6);
+  }
+  .nutrient-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .nutrient-row:last-child { margin-bottom: 0; }
+  .nutrient-name { width: 28px; font-size: 12px; color: var(--gray); flex-shrink: 0; }
+  .nutrient-pct { width: 38px; font-size: 12px; color: var(--ink); font-weight: 500; text-align: right; flex-shrink: 0; }
+  .nutrient-status { width: 28px; font-size: 10px; text-align: center; flex-shrink: 0; }
+
+  .quick-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  .quick-action {
+    background: white; border-radius: 10px; padding: 16px; display: flex; align-items: center; gap: 10px; cursor: pointer;
+    box-shadow: var(--shadow-sm); border: 1px solid rgba(232,228,220,0.6); transition: all 0.2s;
+  }
+  .quick-action:active { transform: translateY(-1px); box-shadow: var(--shadow); }
+  .quick-action-icon { font-size: 24px; }
+  .quick-action-text { font-size: 13px; font-weight: 500; color: var(--ink); }
+  .quick-action-sub { font-size: 11px; color: var(--gray-light); margin-top: 1px; }
+
+  /* ══════════════════════════════════
+     体质诊断模块
+  ══════════════════════════════════ */
+  .constitution-intro {
+    background: linear-gradient(135deg, #2d5a3d, #1a3d28); border-radius: var(--radius);
+    padding: 24px; color: white; margin-bottom: 20px; text-align: center;
+  }
+  .constitution-intro h2 { font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 600; margin-bottom: 8px; letter-spacing: 0.1em; }
+  .constitution-intro p { font-size: 13px; opacity: 0.8; line-height: 1.7; }
+
+  .quiz-progress { margin-bottom: 20px; }
+  .quiz-progress-text { display: flex; justify-content: space-between; font-size: 12px; color: var(--gray); margin-bottom: 8px; }
+  
+  .question-card {
+    background: white; border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-sm);
+    margin-bottom: 16px; border: 1px solid rgba(232,228,220,0.6);
+  }
+  .question-num { font-size: 11px; color: var(--moss); font-weight: 500; letter-spacing: 0.1em; margin-bottom: 10px; }
+  .question-text { font-family: 'Noto Serif SC', serif; font-size: 16px; color: var(--ink); line-height: 1.6; margin-bottom: 20px; font-weight: 500; }
+  
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option {
+    padding: 13px 16px; border: 1.5px solid var(--mist); border-radius: 8px; font-size: 14px;
+    color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 10px;
+  }
+  .option.selected { border-color: var(--moss); background: var(--moss-pale); color: var(--moss); font-weight: 500; }
+  .option-dot {
+    width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--mist); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .option.selected .option-dot { background: var(--moss); border-color: var(--moss); }
+  .option.selected .option-dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: white; }
+
+  .result-hero {
+    background: linear-gradient(135deg, #2d5a3d, #4a8a5d); border-radius: var(--radius); padding: 28px 24px;
+    color: white; text-align: center; margin-bottom: 16px; position: relative; overflow: hidden;
+  }
+  .result-hero::after {
+    content: '体'; position: absolute; right: -15px; bottom: -30px;
+    font-family: 'Noto Serif SC', serif; font-size: 130px; font-weight: 700; opacity: 0.07; line-height: 1;
+  }
+  .result-type { font-size: 12px; opacity: 0.8; letter-spacing: 0.15em; margin-bottom: 8px; }
+  .result-name { font-family: 'Noto Serif SC', serif; font-size: 32px; font-weight: 700; letter-spacing: 0.1em; margin-bottom: 12px; }
+  .result-desc { font-size: 13px; opacity: 0.85; line-height: 1.7; }
+  
+  .constitution-scores { background: white; border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow-sm); margin-bottom: 16px; }
+  .score-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .score-row:last-child { margin-bottom: 0; }
+  .score-name { width: 48px; font-size: 12px; color: var(--gray); flex-shrink: 0; }
+  .score-val { width: 32px; font-size: 12px; font-weight: 600; color: var(--ink); text-align: right; flex-shrink: 0; }
+
+  .advice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .advice-card { background: white; border-radius: 10px; padding: 14px; box-shadow: var(--shadow-sm); }
+  .advice-card-title { font-size: 11px; color: var(--gray); margin-bottom: 8px; font-weight: 500; letter-spacing: 0.05em; }
+  .advice-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); margin-bottom: 4px; }
+  .advice-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+  .dot-green { background: var(--moss); }
+  .dot-red { background: var(--red-warn); }
+
+  /* ══════════════════════════════════
+     食材库模块
+  ══════════════════════════════════ */
+  .search-bar {
+    display: flex; align-items: center; gap: 10px; background: white; border: 1.5px solid var(--mist);
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;
+  }
+  .search-bar:focus-within { border-color: var(--moss); }
+  .search-bar input { flex: 1; border: none; outline: none; font-size: 14px; color: var(--ink); background: transparent; font-family: 'Noto Sans SC', sans-serif; }
+  .search-bar input::placeholder { color: var(--gray-light); }
+  .search-icon { font-size: 16px; color: var(--gray-light); }
+
+  .filter-scroll {
+    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: none;
+  }
+  .filter-scroll::-webkit-scrollbar { display: none; }
+  .filter-chip {
+    padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;
+    border: 1.5px solid var(--mist); background: white; color: var(--gray); flex-shrink: 0;
+  }
+  .filter-chip.active { background: var(--moss); color: white; border-color: var(--moss); }
+
+  .food-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .food-card {
+    background: white; border-radius: 10px; padding: 14px; box-shadow: var(--shadow-sm);
+    border: 1px solid rgba(232,228,220,0.6); cursor: pointer;
+  }
+  .food-card-emoji { font-size: 32px; margin-bottom: 8px; }
+  .food-name { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+  .food-nature { font-size: 11px; color: var(--gray); margin-bottom: 8px; }
+  .food-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .food-nutrients { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--mist); display: flex; gap: 8px; }
+  .food-nutrient-item { font-size: 10px; color: var(--gray); }
+  .food-nutrient-item strong { color: var(--moss); font-size: 12px; }
+
+  /* 弹窗 - 限定在手机壳内 */
+  .food-detail-modal {
+    display: none; position: absolute; inset: 0; z-index: 300; align-items: flex-end; justify-content: center;
+  }
+  .food-detail-modal.open { display: flex; }
+  .modal-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(2px); }
+  .modal-sheet {
+    position: relative; z-index: 1; background: var(--cream); border-radius: 20px 20px 0 0;
+    width: 100%; padding: 24px 20px 48px; animation: slideUp 0.3s ease; max-height: 80vh; overflow-y: auto;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle { width: 40px; height: 4px; background: var(--mist); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-food-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .modal-food-emoji { font-size: 48px; }
+  .modal-food-name { font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 700; color: var(--ink); }
+  .modal-food-nature { font-size: 13px; color: var(--gray); margin-top: 4px; }
+  .nutrient-detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .nutrient-detail-item { background: white; border-radius: 8px; padding: 10px; text-align: center; }
+  .nutrient-detail-val { font-size: 16px; font-weight: 700; color: var(--moss); font-family: 'Noto Serif SC', serif; }
+  .nutrient-detail-label { font-size: 10px; color: var(--gray); margin-top: 2px; }
+
+  /* ══════════════════════════════════
+     饮食记录模块
+  ══════════════════════════════════ */
+  .date-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .date-nav-btn {
+    width: 36px; height: 36px; border-radius: 50%; background: white; border: 1px solid var(--mist);
+    display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; color: var(--gray);
+  }
+  .date-nav-center { font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .date-nav-sub { font-size: 11px; color: var(--gray-light); text-align: center; margin-top: 2px; }
+
+  .meal-section { margin-bottom: 16px; }
+  .meal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .meal-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .meal-icon { font-size: 18px; }
+  .meal-kcal { font-size: 12px; color: var(--gray-light); }
+  
+  .meal-items { display: flex; flex-direction: column; gap: 8px; }
+  .meal-item {
+    background: white; border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-sm);
+  }
+  .meal-item-emoji { font-size: 24px; flex-shrink: 0; }
+  .meal-item-info { flex: 1; }
+  .meal-item-name { font-size: 14px; font-weight: 500; color: var(--ink); }
+  .meal-item-detail { font-size: 11px; color: var(--gray-light); margin-top: 2px; }
+  .meal-item-kcal { font-size: 12px; color: var(--moss); font-weight: 600; flex-shrink: 0; }
+
+  .add-record-btn {
+    background: white; border: 1.5px dashed var(--mist); border-radius: 8px; padding: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--gray-light); cursor: pointer; margin-top: 8px;
+  }
+
+  .daily-summary {
+    background: linear-gradient(135deg, var(--moss), #1d4a2e); border-radius: var(--radius); padding: 16px 20px;
+    color: white; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .daily-summary-item { text-align: center; }
+  .daily-summary-val { font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 700; }
+  .daily-summary-label { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+
+  /* ══════════════════════════════════
+     营养报告模块
+  ══════════════════════════════════ */
+  .report-hero {
+    background: linear-gradient(135deg, var(--moss), #1d4a2e); border-radius: var(--radius); padding: 24px;
+    color: white; margin-bottom: 16px; text-align: center; position: relative; overflow: hidden;
+  }
+  .report-hero::before {
+    content: '养'; position: absolute; left: -15px; bottom: -25px;
+    font-family: 'Noto Serif SC', serif; font-size: 120px; font-weight: 700; opacity: 0.07; line-height: 1;
+  }
+  .report-score { font-family: 'Noto Serif SC', serif; font-size: 56px; font-weight: 700; line-height: 1; margin-bottom: 6px; }
+  .report-score-label { font-size: 12px; opacity: 0.8; letter-spacing: 0.1em; }
+  .report-week { font-size: 11px; opacity: 0.6; margin-top: 8px; }
+
+  .nutrient-detail-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--mist); }
+  .nutrient-detail-row:last-child { border-bottom: none; }
+  .nd-name { width: 50px; font-size: 13px; color: var(--ink); font-weight: 500; flex-shrink: 0; }
+  .nd-bar { flex: 1; }
+  .nd-vals { width: 80px; text-align: right; flex-shrink: 0; }
+  .nd-current { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .nd-target { font-size: 11px; color: var(--gray-light); }
+  .nd-status { width: 30px; flex-shrink: 0; text-align: center; font-size: 14px; }
+
+  .ai-advice {
+    background: linear-gradient(135deg, var(--gold-light), #fdf5d8); border-radius: var(--radius);
+    padding: 20px; border: 1px solid rgba(184,134,11,0.2); margin-bottom: 16px;
+  }
+  .ai-advice-title { display: flex; align-items: center; gap: 8px; font-family: 'Noto Serif SC', serif; font-size: 14px; font-weight: 600; color: var(--gold); margin-bottom: 12px; }
+  .ai-advice-text { font-size: 13px; color: var(--ink); line-height: 1.8; }
+  .ai-advice-items { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .ai-advice-item { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--gray); line-height: 1.5; }
+  .ai-advice-item-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); margin-top: 5px; flex-shrink: 0; }
+
+  /* ══════════════════════════════════
+     食物池 + 补剂模块
+  ══════════════════════════════════ */
+  .pool-summary {
+    background: linear-gradient(135deg, var(--moss), #1d4a2e); border-radius: var(--radius);
+    padding: 20px; color: white; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .pool-summary-left h3 { font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .pool-summary-left p { font-size: 12px; opacity: 0.8; }
+  .pool-summary-score { font-family: 'Noto Serif SC', serif; font-size: 40px; font-weight: 700; opacity: 0.9; }
+
+  .pool-food-item {
+    background: white; border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;
+    box-shadow: var(--shadow-sm); margin-bottom: 8px; border: 1px solid rgba(232,228,220,0.6);
+  }
+  .pool-food-emoji { font-size: 28px; flex-shrink: 0; }
+  .pool-food-info { flex: 1; }
+  .pool-food-name { font-size: 14px; font-weight: 500; color: var(--ink); }
+  .pool-food-amount { font-size: 12px; color: var(--gray-light); margin-top: 2px; }
+  .pool-food-tags { display: flex; gap: 4px; margin-top: 4px; }
+  .pool-food-action { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .pool-amount-ctrl { display: flex; align-items: center; gap: 6px; background: var(--moss-pale); border-radius: 20px; padding: 4px 10px; }
+  .pool-ctrl-btn {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--moss); color: white; border: none; font-size: 14px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .pool-ctrl-val { font-size: 12px; font-weight: 600; color: var(--moss); min-width: 30px; text-align: center; }
+
+  .supple-item {
+    background: white; border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+    box-shadow: var(--shadow-sm); margin-bottom: 8px; border: 1px solid rgba(232,228,220,0.6);
+  }
+  .supple-icon { font-size: 28px; flex-shrink: 0; }
+  .supple-info { flex: 1; }
+  .supple-name { font-size: 14px; font-weight: 500; color: var(--ink); }
+  .supple-detail { font-size: 11px; color: var(--gray-light); margin-top: 2px; }
+  .supple-streak { font-size: 11px; color: var(--moss); font-weight: 500; margin-top: 3px; }
+  .check-btn {
+    width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--mist); background: white;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
+  }
+  .check-btn.checked { background: var(--moss); border-color: var(--moss); color: white; }
+  .check-btn:not(.checked) { color: transparent; }
+  .week-dots { display: flex; gap: 4px; margin-top: 4px; }
+  .week-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mist); }
+  .week-dot.done { background: var(--moss); }
+  .week-dot.today { background: var(--gold); }
+
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <div>
+      <div class="topbar-logo">NutriSoul <span>·</span> 体质食养</div>
+      <div class="topbar-sub">个性化饮食健康管理</div>
+    </div>
+    <div class="topbar-avatar">🌿</div>
+  </div>
+
+  <main class="main-content">
+    
+    <div class="page active" id="page-home">
+      <div class="home-hero">
+        <div class="home-hero-greeting">早上好，Teresa</div>
+        <div class="home-hero-name">今天吃什么？</div>
+        <div class="home-hero-badges">
+          <div class="hero-badge">🌿 湿热质</div>
+          <div class="hero-badge">⚡ 气虚质兼夹</div>
+          <div class="hero-badge">📅 第 14 天</div>
+        </div>
+      </div>
+
+      <div class="home-stats">
+        <div class="stat-card">
+          <div class="stat-value">68<span class="stat-unit">%</span></div>
+          <div class="stat-label">今日达标率</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">1,420</div>
+          <div class="stat-label">已摄入 kcal</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">3</div>
+          <div class="stat-label">餐次已记录</div>
+        </div>
+      </div>
+
+      <div class="today-section">
+        <div class="card-title" style="margin-bottom:14px">今日营养速览</div>
+        <div class="nutrient-row">
+          <span class="nutrient-name">铁</span>
+          <div class="progress-bar" style="flex:1"><div class="progress-fill warn" style="width:55%"></div></div>
+          <span class="nutrient-pct">55%</span>
+          <span class="nutrient-status">⚠️</span>
+        </div>
+        <div class="nutrient-row">
+          <span class="nutrient-name">锌</span>
+          <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:82%"></div></div>
+          <span class="nutrient-pct">82%</span>
+          <span class="nutrient-status">✅</span>
+        </div>
+        <div class="nutrient-row">
+          <span class="nutrient-name">钙</span>
+          <div class="progress-bar" style="flex:1"><div class="progress-fill danger" style="width:38%"></div></div>
+          <span class="nutrient-pct">38%</span>
+          <span class="nutrient-status">🔴</span>
+        </div>
+        <div class="nutrient-row">
+          <span class="nutrient-name">维D</span>
+          <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:91%"></div></div>
+          <span class="nutrient-pct">91%</span>
+          <span class="nutrient-status">✅</span>
+        </div>
+        <div class="nutrient-row" style="margin-bottom:0">
+          <span class="nutrient-name">镁</span>
+          <div class="progress-bar" style="flex:1"><div class="progress-fill warn" style="width:63%"></div></div>
+          <span class="nutrient-pct">63%</span>
+          <span class="nutrient-status">⚠️</span>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <div class="quick-action" onclick="switchPage('record')">
+          <div class="quick-action-icon">📷</div>
+          <div>
+            <div class="quick-action-text">拍照记录</div>
+            <div class="quick-action-sub">识别食物</div>
+          </div>
+        </div>
+        <div class="quick-action" onclick="switchPage('foods')">
+          <div class="quick-action-icon">🔍</div>
+          <div>
+            <div class="quick-action-text">食材库</div>
+            <div class="quick-action-sub">按体质筛选</div>
+          </div>
+        </div>
+        <div class="quick-action" onclick="switchPage('report')">
+          <div class="quick-action-icon">📊</div>
+          <div>
+            <div class="quick-action-text">营养报告</div>
+            <div class="quick-action-sub">本周分析</div>
+          </div>
+        </div>
+        <div class="quick-action" onclick="switchPage('constitution')">
+          <div class="quick-action-icon">🌿</div>
+          <div>
+            <div class="quick-action-text">体质诊断</div>
+            <div class="quick-action-sub">重新测评</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">今日推荐食物</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--moss-pale);border-radius:8px">
+            <span style="font-size:24px">🥬</span>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:500;color:var(--ink)">菠菜</div>
+              <div style="font-size:11px;color:var(--gray)">高铁 · 甘凉 · 适合湿热质</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="switchPage('record')">+ 记录</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--moss-pale);border-radius:8px">
+            <span style="font-size:24px">🥛</span>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:500;color:var(--ink)">豆腐</div>
+              <div style="font-size:11px;color:var(--gray)">高钙 · 甘凉 · 清热利湿</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="switchPage('record')">+ 记录</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-constitution">
+      <div id="quiz-view">
+        <div class="constitution-intro">
+          <h2>中医体质辨识</h2>
+          <p>通过20道问题，AI将为你判断体质类型<br>并生成专属饮食建议</p>
+        </div>
+        <div class="quiz-progress">
+          <div class="quiz-progress-text">
+            <span>第 3 题 / 共 20 题</span>
+            <span>15%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:15%"></div></div>
+        </div>
+        <div class="question-card">
+          <div class="question-num">第 03 题 · 精力状态</div>
+          <div class="question-text">您平时容易感到疲乏，精力不济，做事力不从心吗？</div>
+          <div class="options">
+            <div class="option" onclick="selectOption(this)"><div class="option-dot"></div><span>没有（基本不会）</span></div>
+            <div class="option" onclick="selectOption(this)"><div class="option-dot"></div><span>偶尔（1-2次/周）</span></div>
+            <div class="option selected" onclick="selectOption(this)"><div class="option-dot"></div><span>有时（3-4次/周）</span></div>
+            <div class="option" onclick="selectOption(this)"><div class="option-dot"></div><span>经常（几乎每天）</span></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-outline" style="flex:1">上一题</button>
+          <button class="btn btn-primary" style="flex:2" onclick="showResult()">下一题</button>
+        </div>
+      </div>
+
+      <div id="result-view" style="display:none">
+        <div class="result-hero">
+          <div class="result-type">您的主体质</div>
+          <div class="result-name">湿热质</div>
+          <div class="result-desc">体内湿热蕴积，面部易生痤疮，口苦口干，大便黏滞不爽。饮食宜清淡，忌辛辣油腻。</div>
+        </div>
+        <div class="constitution-scores card">
+          <div class="card-title">九种体质得分</div>
+          <div class="score-row">
+            <span class="score-name">湿热质</span>
+            <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:78%"></div></div>
+            <span class="score-val">78</span>
+          </div>
+          <div class="score-row">
+            <span class="score-name">气虚质</span>
+            <div class="progress-bar" style="flex:1"><div class="progress-fill warn" style="width:52%"></div></div>
+            <span class="score-val">52</span>
+          </div>
+          <div class="score-row">
+            <span class="score-name">平和质</span>
+            <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:45%"></div></div>
+            <span class="score-val">45</span>
+          </div>
+        </div>
+        <div class="advice-grid">
+          <div class="advice-card">
+            <div class="advice-card-title">✅ 宜多吃</div>
+            <div class="advice-item"><div class="advice-dot dot-green"></div>薏仁、冬瓜</div>
+            <div class="advice-item"><div class="advice-dot dot-green"></div>菠菜、豆腐</div>
+          </div>
+          <div class="advice-card">
+            <div class="advice-card-title">❌ 应少吃</div>
+            <div class="advice-item"><div class="advice-dot dot-red"></div>辣椒、花椒</div>
+            <div class="advice-item"><div class="advice-dot dot-red"></div>油炸食品</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="switchPage('foods')">查看适合我的食材 →</button>
+      </div>
+    </div>
+
+    <div class="page" id="page-foods">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="搜索食材，如菠菜、豆腐…">
+      </div>
+      <div class="filter-scroll">
+        <div class="filter-chip active">全部</div>
+        <div class="filter-chip" onclick="toggleFilter(this)">适合我的</div>
+        <div class="filter-chip" onclick="toggleFilter(this)">高铁</div>
+        <div class="filter-chip" onclick="toggleFilter(this)">高钙</div>
+        <div class="filter-chip" onclick="toggleFilter(this)">寒凉性</div>
+      </div>
+      <div class="food-grid">
+        <div class="food-card" onclick="openFoodDetail('菠菜')">
+          <div class="food-card-emoji">🥬</div>
+          <div class="food-name">菠菜</div>
+          <div class="food-nature">甘凉 · 入肝、胃经</div>
+          <div class="food-tags">
+            <span class="tag tag-moss">适合湿热</span><span class="tag tag-cool">高铁</span>
+          </div>
+          <div class="food-nutrients"><span class="food-nutrient-item">铁 <strong>2.9mg</strong></span><span class="food-nutrient-item">钙 <strong>99mg</strong></span></div>
+        </div>
+        <div class="food-card" onclick="openFoodDetail('薏仁')">
+          <div class="food-card-emoji">🌾</div>
+          <div class="food-name">薏仁</div>
+          <div class="food-nature">甘淡凉 · 入脾、肺经</div>
+          <div class="food-tags"><span class="tag tag-moss">利湿清热</span></div>
+          <div class="food-nutrients"><span class="food-nutrient-item">镁 <strong>88mg</strong></span><span class="food-nutrient-item">锌 <strong>1.7mg</strong></span></div>
+        </div>
+        <div class="food-card" onclick="openFoodDetail('豆腐')">
+          <div class="food-card-emoji">🥛</div>
+          <div class="food-name">豆腐</div>
+          <div class="food-nature">甘凉 · 入脾、胃经</div>
+          <div class="food-tags"><span class="tag tag-moss">清热利湿</span><span class="tag tag-cool">高钙</span></div>
+          <div class="food-nutrients"><span class="food-nutrient-item">钙 <strong>164mg</strong></span><span class="food-nutrient-item">蛋白 <strong>8.1g</strong></span></div>
+        </div>
+        <div class="food-card" style="border:1.5px solid #c0392b20">
+          <div class="food-card-emoji">🌶️</div>
+          <div class="food-name">辣椒</div>
+          <div class="food-nature">辛热 · 入心、脾经</div>
+          <div class="food-tags"><span class="tag" style="background:#fde8e8;color:#c0392b">⚠️ 湿热慎用</span></div>
+          <div class="food-nutrients"><span class="food-nutrient-item">维C <strong>62mg</strong></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-record">
+      <div class="date-nav">
+        <div class="date-nav-btn">‹</div>
+        <div>
+          <div class="date-nav-center">2026年4月8日</div>
+          <div class="date-nav-sub">今天 · 星期三</div>
+        </div>
+        <div class="date-nav-btn">›</div>
+      </div>
+      <div class="daily-summary">
+        <div class="daily-summary-item"><div class="daily-summary-val">1,420</div><div class="daily-summary-label">已摄入 kcal</div></div>
+        <div class="daily-summary-item"><div class="daily-summary-val">580</div><div class="daily-summary-label">剩余 kcal</div></div>
+        <div class="daily-summary-item"><div class="daily-summary-val">68%</div><div class="daily-summary-label">营养达标率</div></div>
+      </div>
+      <div class="meal-section">
+        <div class="meal-header"><div class="meal-title"><span class="meal-icon">🌅</span>早餐</div><span class="meal-kcal">420 kcal</span></div>
+        <div class="meal-items">
+          <div class="meal-item">
+            <div class="meal-item-emoji">🥣</div>
+            <div class="meal-item-info">
+              <div class="meal-item-name">燕麦粥</div>
+              <div class="meal-item-detail">150g · 甘平 · 高镁</div>
+            </div>
+            <div class="meal-item-kcal">158 kcal</div>
+          </div>
+          <div class="meal-item">
+            <div class="meal-item-emoji">🥚</div>
+            <div class="meal-item-info">
+              <div class="meal-item-name">水煮蛋</div>
+              <div class="meal-item-detail">60g · 甘平 · 高蛋白</div>
+            </div>
+            <div class="meal-item-kcal">86 kcal</div>
+          </div>
+        </div>
+        <div class="add-record-btn">＋ 添加早餐食物</div>
+      </div>
+      <div class="meal-section">
+        <div class="meal-header"><div class="meal-title"><span class="meal-icon">☀️</span>午餐</div><span class="meal-kcal">680 kcal</span></div>
+        <div class="meal-items">
+          <div class="meal-item">
+            <div class="meal-item-emoji">🍚</div>
+            <div class="meal-item-info">
+              <div class="meal-item-name">米饭</div>
+              <div class="meal-item-detail">200g · 甘平</div>
+            </div>
+            <div class="meal-item-kcal">232 kcal</div>
+          </div>
+          <div class="meal-item">
+            <div class="meal-item-emoji">🥬</div>
+            <div class="meal-item-info">
+              <div class="meal-item-name">清炒菠菜</div>
+              <div class="meal-item-detail">150g · 甘凉 · 高铁</div>
+            </div>
+            <div class="meal-item-kcal">52 kcal</div>
+          </div>
+        </div>
+        <div class="add-record-btn">＋ 添加午餐食物</div>
+      </div>
+      <button class="btn btn-outline" style="width:100%;gap:6px">📷 拍照识别食物</button>
+    </div>
+
+    <div class="page" id="page-report">
+      <div class="report-hero">
+        <div class="report-week">本周报告 · 4月2日 - 4月8日</div>
+        <div class="report-score">72</div>
+        <div class="report-score-label">综合营养达标分</div>
+      </div>
+      <div class="card">
+        <div class="card-title">微量元素详情</div>
+        <div class="nutrient-detail-row">
+          <div class="nd-name">铁</div>
+          <div class="nd-bar"><div class="progress-bar"><div class="progress-fill warn" style="width:55%"></div></div></div>
+          <div class="nd-vals"><div class="nd-current">9.9mg</div><div class="nd-target">/ 18mg</div></div>
+          <div class="nd-status">⚠️</div>
+        </div>
+        <div class="nutrient-detail-row">
+          <div class="nd-name">锌</div>
+          <div class="nd-bar"><div class="progress-bar"><div class="progress-fill" style="width:82%"></div></div></div>
+          <div class="nd-vals"><div class="nd-current">6.6mg</div><div class="nd-target">/ 8mg</div></div>
+          <div class="nd-status">✅</div>
+        </div>
+        <div class="nutrient-detail-row">
+          <div class="nd-name">钙</div>
+          <div class="nd-bar"><div class="progress-bar"><div class="progress-fill danger" style="width:38%"></div></div></div>
+          <div class="nd-vals"><div class="nd-current">380mg</div><div class="nd-target">/ 1000mg</div></div>
+          <div class="nd-status">🔴</div>
+        </div>
+      </div>
+      <div class="ai-advice">
+        <div class="ai-advice-title">✨ AI 体质营养建议</div>
+        <div class="ai-advice-text">根据您的湿热质体质和本周数据，重点建议：</div>
+        <div class="ai-advice-items">
+          <div class="ai-advice-item"><div class="ai-advice-item-dot"></div><span><strong>铁缺乏（55%）</strong>：每日增加菠菜150g或绿豆50g，动物肝脏虽含铁高但性热，建议减少。</span></div>
+          <div class="ai-advice-item"><div class="ai-advice-item-dot"></div><span><strong>钙严重不足（38%）</strong>：建议每日1-2份豆腐或豆浆。</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">上传检查报告</div>
+        <p style="font-size:13px;color:var(--gray);line-height:1.7;margin-bottom:14px">上传血液检查报告，AI将自动提取指标，让建议更精准</p>
+        <button class="btn btn-outline" style="width:100%">📄 上传检查报告</button>
+      </div>
+    </div>
+
+    <div class="page" id="page-pool">
+      <div class="pool-summary">
+        <div class="pool-summary-left">
+          <h3>我的食物池</h3>
+          <p>本周计划营养达标率</p>
+        </div>
+        <div class="pool-summary-score">84%</div>
+      </div>
+      <div class="card">
+        <div class="card-title">每日食物计划</div>
+        <div class="pool-food-item">
+          <div class="pool-food-emoji">🥬</div>
+          <div class="pool-food-info">
+            <div class="pool-food-name">菠菜</div>
+            <div class="pool-food-amount">计划每日 150g</div>
+            <div class="pool-food-tags"><span class="tag tag-moss">高铁</span><span class="tag tag-cool">适合湿热</span></div>
+          </div>
+          <div class="pool-food-action">
+            <div class="pool-amount-ctrl"><button class="pool-ctrl-btn">−</button><span class="pool-ctrl-val">150g</span><button class="pool-ctrl-btn">+</button></div>
+          </div>
+        </div>
+        <div class="add-record-btn" onclick="switchPage('foods')">＋ 从食材库添加</div>
+      </div>
+      <div class="card">
+        <div class="card-title">补剂打卡</div>
+        <div class="supple-item">
+          <div class="supple-icon">💊</div>
+          <div class="supple-info">
+            <div class="supple-name">维生素D3</div>
+            <div class="supple-detail">2000 IU · 每日1粒</div>
+            <div class="week-dots">
+              <div class="week-dot done"></div><div class="week-dot done"></div><div class="week-dot done"></div>
+              <div class="week-dot done"></div><div class="week-dot done"></div><div class="week-dot today"></div><div class="week-dot"></div>
+            </div>
+            <div class="supple-streak">🔥 连续打卡 6 天</div>
+          </div>
+          <button class="check-btn checked" onclick="toggleCheck(this)">✓</button>
+        </div>
+        <div class="supple-item">
+          <div class="supple-icon">🐟</div>
+          <div class="supple-info">
+            <div class="supple-name">鱼油 Omega-3</div>
+            <div class="supple-detail">1000mg · 每日2粒</div>
+            <div class="week-dots">
+              <div class="week-dot done"></div><div class="week-dot done"></div><div class="week-dot done"></div>
+              <div class="week-dot done"></div><div class="week-dot"></div><div class="week-dot today"></div><div class="week-dot"></div>
+            </div>
+            <div class="supple-streak">🔥 连续打卡 4 天</div>
+          </div>
+          <button class="check-btn checked" onclick="toggleCheck(this)">✓</button>
+        </div>
+        <div class="add-record-btn">＋ 添加补剂</div>
+      </div>
+    </div>
+
+  </main> <div class="food-detail-modal" id="foodModal">
+    <div class="modal-overlay" onclick="closeFoodDetail()"></div>
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-food-header">
+        <div class="modal-food-emoji" id="modalEmoji">🥬</div>
+        <div>
+          <div class="modal-food-name" id="modalName">菠菜</div>
+          <div class="modal-food-nature">甘凉 · 入肝、胃经</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">
+        <span class="tag tag-moss">适合湿热质</span><span class="tag tag-cool">高铁食物</span>
+      </div>
+      <div class="card-title">每100g营养成分</div>
+      <div class="nutrient-detail-grid" style="margin-bottom:16px">
+        <div class="nutrient-detail-item"><div class="nutrient-detail-val">2.9</div><div class="nutrient-detail-label">铁(mg)</div></div>
+        <div class="nutrient-detail-item"><div class="nutrient-detail-val">99</div><div class="nutrient-detail-label">钙(mg)</div></div>
+        <div class="nutrient-detail-item"><div class="nutrient-detail-val">58</div><div class="nutrient-detail-label">镁(mg)</div></div>
+      </div>
+      <div class="ai-advice" style="margin-bottom:16px">
+        <div class="ai-advice-title">💡 体质建议</div>
+        <div class="ai-advice-text">菠菜性甘凉，能清热润燥，对您的湿热体质非常适合。铁含量较高，有助于改善目前铁缺乏的状况。</div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-outline" style="flex:1" onclick="closeFoodDetail()">关闭</button>
+        <button class="btn btn-primary" style="flex:2" onclick="closeFoodDetail();switchPage('record')">+ 加入今日记录</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab-item active" onclick="switchPage('home')">
+      <div class="tab-icon">🏠</div><div class="tab-label">首页</div><div class="tab-dot"></div>
+    </div>
+    <div class="tab-item" onclick="switchPage('constitution')">
+      <div class="tab-icon">🌿</div><div class="tab-label">体质</div><div class="tab-dot"></div>
+    </div>
+    <div class="tab-item" onclick="switchPage('foods')">
+      <div class="tab-icon">🥗</div><div class="tab-label">食材</div><div class="tab-dot"></div>
+    </div>
+    <div class="tab-item" onclick="switchPage('record')">
+      <div class="tab-icon">✏️</div><div class="tab-label">记录</div><div class="tab-dot"></div>
+    </div>
+    <div class="tab-item" onclick="switchPage('report')">
+      <div class="tab-icon">📊</div><div class="tab-label">报告</div><div class="tab-dot"></div>
+    </div>
+    <div class="tab-item" onclick="switchPage('pool')">
+      <div class="tab-icon">💊</div><div class="tab-label">食物池</div><div class="tab-dot"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const pageMap = {
+  home: 'page-home',
+  constitution: 'page-constitution',
+  foods: 'page-foods',
+  record: 'page-record',
+  report: 'page-report',
+  pool: 'page-pool'
+};
+
+function switchPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageMap[name]).classList.add('active');
+  document.querySelectorAll('.tab-item').forEach((t, i) => {
+    const names = ['home','constitution','foods','record','report','pool'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  // 滚动区域回到顶部
+  document.querySelector('.main-content').scrollTo(0, 0);
+}
+
+function selectOption(el) {
+  el.closest('.options').querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function showResult() {
+  document.getElementById('quiz-view').style.display = 'none';
+  document.getElementById('result-view').style.display = 'block';
+  document.querySelector('.main-content').scrollTo(0, 0);
+}
+
+const foodData = {
+  '菠菜': { emoji: '🥬' },
+  '薏仁': { emoji: '🌾' },
+  '豆腐': { emoji: '🥛' },
+  '冬瓜': { emoji: '🍈' },
+  '绿豆': { emoji: '🫘' }
+};
+
+function openFoodDetail(name) {
+  const d = foodData[name] || { emoji: '🥗' };
+  document.getElementById('modalEmoji').textContent = d.emoji;
+  document.getElementById('modalName').textContent = name;
+  document.getElementById('foodModal').classList.add('open');
+}
+
+function closeFoodDetail() {
+  document.getElementById('foodModal').classList.remove('open');
+}
+
+function toggleFilter(el) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function toggleCheck(btn) {
+  btn.classList.toggle('checked');
+  btn.textContent = btn.classList.contains('checked') ? '✓' : '';
+  const info = btn.closest('.supple-item').querySelector('.supple-streak');
+  if (btn.classList.contains('checked')) {
+    info.style.color = 'var(--moss)';
+    info.textContent = '🔥 今日已打卡';
+  } else {
+    info.style.color = 'var(--gray-light)';
+    info.textContent = '今日未打卡';
+  }
+}
+</script>
+</body>
+</html>
